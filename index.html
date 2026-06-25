@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1a3a1a">
+<title>散布量計算 | 新鮮組</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+  :root {
+    --green-deep:   #1a3a1a;
+    --green-mid:    #2d5a2d;
+    --green-light:  #3d7a3d;
+    --gold:         #c8a84b;
+    --gold-light:   #e8c96a;
+    --bg:           #f0ede6;
+    --surface:      #faf8f3;
+    --border:       #d4c9b0;
+    --text:         #1e1a14;
+    --text-muted:   #7a7060;
+    --warn:         #e05555;
+    --koshi:   #6b8fcf;
+    --akita:   #c97b3a;
+    --mine:    #3d9e6a;
+    --niji:    #b05cb0;
+    --kinu:    #c9a830;
+    --aichi:   #c94040;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    padding-bottom: 140px;
+  }
+
+  /* ── ヘッダー ── */
+  header {
+    background: var(--green-deep);
+    color: #fff;
+    padding: 14px 16px 12px;
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: baseline; gap: 10px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.35);
+  }
+  header h1 { font-size: 1.1rem; font-weight: 700; letter-spacing: .05em; }
+  header span { font-size: .75rem; color: var(--gold-light); letter-spacing: .04em; }
+
+  /* ── コントロール ── */
+  .controls {
+    display: flex; gap: 8px; padding: 10px 12px;
+    background: var(--green-mid);
+    position: sticky; top: 48px; z-index: 90;
+    flex-wrap: wrap;
+  }
+  .controls button {
+    font-family: inherit; font-size: .8rem;
+    padding: 6px 14px;
+    border: 1.5px solid rgba(255,255,255,.3); border-radius: 20px;
+    background: transparent; color: #fff;
+    cursor: pointer; transition: background .15s; white-space: nowrap;
+  }
+  .controls button:active { background: rgba(255,255,255,.15); }
+
+  /* ── フィルター ── */
+  .filter-bar {
+    display: flex; gap: 6px; padding: 8px 12px;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .filter-bar::-webkit-scrollbar { display: none; }
+  .filter-chip {
+    display: flex; align-items: center; gap: 5px;
+    padding: 5px 12px; border-radius: 20px;
+    border: 1.5px solid var(--border); background: var(--bg);
+    font-size: .75rem; font-weight: 500; cursor: pointer;
+    white-space: nowrap; transition: border-color .15s, background .15s;
+    user-select: none;
+  }
+  .filter-chip .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .filter-chip.active { background: var(--green-deep); color: #fff; border-color: var(--green-deep); }
+
+  .dot-コシヒカリ     { background: var(--koshi); }
+  .dot-あきたこまち   { background: var(--akita); }
+  .dot-みねはるか     { background: var(--mine);  }
+  .dot-虹のきらめき   { background: var(--niji);  }
+  .dot-きぬむすめ     { background: var(--kinu);  }
+  .dot-あいちのかおり { background: var(--aichi); }
+
+  /* ── リスト ── */
+  .list-wrapper { padding: 10px 12px; }
+  .variety-section { margin-bottom: 18px; }
+
+  /* 品種ヘッダー */
+  .variety-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px;
+    border-radius: 8px 8px 0 0;
+    font-size: .8rem; font-weight: 700; letter-spacing: .04em; color: #fff;
+    position: relative;
+  }
+  .variety-header .v-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: rgba(255,255,255,.5); flex-shrink: 0;
+  }
+  .variety-header .v-rate { margin-left: auto; font-size: .72rem; font-weight: 400; opacity: .85; }
+
+  .vh-コシヒカリ     { background: var(--koshi); }
+  .vh-あきたこまち   { background: var(--akita); }
+  .vh-みねはるか     { background: var(--mine);  }
+  .vh-虹のきらめき   { background: var(--niji);  }
+  .vh-きぬむすめ     { background: var(--kinu);  }
+  .vh-あいちのかおり { background: var(--aichi); }
+
+  /* ── 圃場カード ── */
+  .field-card {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--surface);
+    border: 1px solid var(--border); border-top: none;
+    padding: 12px 12px;
+    transition: background .12s; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .field-card:last-child { border-radius: 0 0 8px 8px; }
+  .field-card.checked { background: #f0f7f0; }
+  .field-card:active  { background: #e8f2e8; }
+
+  /* チェックボックス */
+  .cb-wrap {
+    flex-shrink: 0; width: 28px; height: 28px;
+    border-radius: 6px; border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    transition: background .12s, border-color .12s;
+  }
+  .field-card.checked .cb-wrap { background: var(--green-light); border-color: var(--green-light); }
+  .cb-check { display: none; color: #fff; font-size: 16px; font-weight: 700; line-height: 1; }
+  .field-card.checked .cb-check { display: block; }
+
+  /* 圃場名 */
+  .field-info {
+    flex: 1; min-width: 0;
+    writing-mode: horizontal-tb !important;
+  }
+  .field-name {
+    font-size: .95rem; font-weight: 600; line-height: 1.4;
+    writing-mode: horizontal-tb !important;
+    text-orientation: mixed !important;
+    white-space: normal;
+    word-break: keep-all;
+  }
+  .field-meta { display: none !important; }
+
+  /* ── 消化面積入力 ── */
+  .area-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; }
+  .area-wrap::before { content: '消化'; font-size: .6rem; color: var(--text-muted); }
+  .area-input {
+    width: 56px;
+    font-family: inherit; font-size: .9rem; font-weight: 600;
+    text-align: right; padding: 5px 5px;
+    border: 1.5px solid var(--border); border-radius: 6px;
+    background: var(--bg); color: var(--text);
+    -moz-appearance: textfield;
+  }
+  .area-input::-webkit-outer-spin-button,
+  .area-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .area-input:focus { outline: none; border-color: var(--green-light); background: #fff; }
+  .area-unit { font-size: .6rem; color: var(--text-muted); }
+
+  /* ── 総面積入力 ── */
+  .total-wrap {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 2px; flex-shrink: 0;
+  }
+  .total-label {
+    font-size: .6rem; color: var(--text-muted); white-space: nowrap;
+  }
+  .total-input {
+    width: 56px;
+    font-family: inherit; font-size: .9rem; font-weight: 600;
+    text-align: right; padding: 5px 5px;
+    border: 1.5px solid #a8c0e8; border-radius: 6px;
+    background: #eef3fc; color: var(--text);
+    -moz-appearance: textfield;
+  }
+  .total-input::-webkit-outer-spin-button,
+  .total-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .total-input:focus { outline: none; border-color: #6b8fcf; background: #fff; }
+
+  /* 残り面積 */
+  .area-sep {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 1px; flex-shrink: 0;
+  }
+  .area-sep .sep-remain {
+    font-size: .88rem; font-weight: 700;
+    color: var(--green-deep); line-height: 1.1; white-space: nowrap;
+  }
+  .area-sep .sep-remain.warn { color: var(--warn); }
+  .area-sep .sep-label {
+    font-size: .58rem; color: var(--text-muted); line-height: 1;
+  }
+
+  /* ── kg表示 ── */
+  .field-kg { flex-shrink: 0; text-align: right; min-width: 44px; }
+  .field-kg .kg-val { font-size: .9rem; font-weight: 700; color: var(--green-deep); }
+  .field-kg .kg-unit { font-size: .62rem; color: var(--text-muted); }
+
+  /* ── フッター ── */
+  #footer {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--green-deep); color: #fff;
+    padding: 14px 16px 18px;
+    box-shadow: 0 -4px 20px rgba(0,0,0,.3);
+    display: flex; align-items: center; gap: 12px;
+  }
+  #footer .footer-label { font-size: .72rem; color: var(--gold-light); letter-spacing: .05em; }
+  #footer .total-main { flex: 1; }
+  #footer .total-kg {
+    font-size: 1.7rem; font-weight: 700;
+    letter-spacing: .02em; line-height: 1; color: var(--gold);
+  }
+  #footer .total-kg span { font-size: 1rem; font-weight: 400; }
+  #footer .total-bags-block {
+    text-align: right; background: rgba(255,255,255,.08);
+    border-radius: 10px; padding: 8px 14px; flex-shrink: 0;
+  }
+  #footer .bags-num { font-size: 1.6rem; font-weight: 700; color: var(--gold-light); line-height: 1; }
+  #footer .bags-unit { font-size: .72rem; color: rgba(255,255,255,.65); }
+  #checked-count { font-size: .75rem; color: rgba(255,255,255,.6); margin-top: 2px; }
+
+  .empty-msg { text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: .85rem; }
+
+  @keyframes bump {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.06); }
+    100% { transform: scale(1); }
+  }
+  .bump { animation: bump .2s ease; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌾 散布量計算</h1>
+  <span>新鮮組 / 田原市</span>
+</header>
+
+<div class="controls">
+  <button onclick="selectAll()">全て選択</button>
+  <button onclick="deselectAll()">全て解除</button>
+  <button onclick="resetAreas()">面積リセット</button>
+</div>
+
+<div class="filter-bar" id="filterBar"></div>
+<div class="list-wrapper" id="listWrapper"></div>
+
+<div id="footer">
+  <div class="total-main">
+    <div class="footer-label">合計散布量</div>
+    <div class="total-kg" id="totalKg">0<span> kg</span></div>
+    <div id="checked-count">0枚チェック中</div>
+  </div>
+  <div class="total-bags-block">
+    <div class="footer-label" style="text-align:center">袋数（20kg/袋）</div>
+    <div class="bags-num" id="totalBags">0</div>
+    <div class="bags-unit" style="text-align:center">袋</div>
+  </div>
+</div>
+
+<script>
+const RATE = {
+  "コシヒカリ":7,"あきたこまち":10,"みねはるか":10,
+  "虹のきらめき":10,"きぬむすめ":10,"あいちのかおり":10
+};
+const AREA_TO_VARIETY = {
+  "沖新田":"あきたこまち","笠山":"あきたこまち","学校下":"あきたこまち",
+  "愛三":"コシヒカリ","ジャスコ前":"コシヒカリ",
+  "豊島":"みねはるか","加治":"みねはるか","大久保":"みねはるか",
+  "野田":"みねはるか","仁崎":"みねはるか","赤羽根":"みねはるか",
+  "池尻":"みねはるか","小中山":"みねはるか","中山":"みねはるか",
+  "新西原":"虹のきらめき","左夕田":"虹のきらめき",
+  "日出東":"コシヒカリ","日出西":"コシヒカリ",
+  "福江":"きぬむすめ","向山":"きぬむすめ",
+  "左夕原":"あいちのかおり","保美南":"あいちのかおり",
+  "保美北":"あいちのかおり","泉":"あいちのかおり","大洋自機":"あいちのかおり"
+};
+const VARIETIES = ["コシヒカリ","あきたこまち","みねはるか","虹のきらめき","きぬむすめ","あいちのかおり"];
+
+const LS_FIELDS  = "sanpu_fields_v2";
+const LS_FTOTALS = "sanpu_ftotals_v1";
+
+function defaultFields() {
+  return Object.entries(AREA_TO_VARIETY).map(([name,variety])=>({name,variety,areaA:0,checked:false}));
+}
+function loadFields() {
+  try {
+    const raw = localStorage.getItem(LS_FIELDS);
+    if (!raw) return defaultFields();
+    const saved = JSON.parse(raw);
+    return defaultFields().map(f=>{
+      const s = saved.find(x=>x.name===f.name);
+      return s ? {...f,areaA:s.areaA,checked:s.checked} : f;
+    });
+  } catch { return defaultFields(); }
+}
+function loadFieldTotals() {
+  try { const r = localStorage.getItem(LS_FTOTALS); return r ? JSON.parse(r) : {}; }
+  catch { return {}; }
+}
+function saveFields()      { localStorage.setItem(LS_FIELDS, JSON.stringify(state.map(f=>({name:f.name,areaA:f.areaA,checked:f.checked})))); }
+function saveFieldTotals() { localStorage.setItem(LS_FTOTALS, JSON.stringify(fieldTotals)); }
+
+let state        = loadFields();
+let fieldTotals  = loadFieldTotals();  // { "沖新田": 25.3, ... }
+let activeFilter = null;
+
+function calcFieldKg(variety, areaA) { return (areaA / 10) * (RATE[variety] || 0); }
+function calcBags(kg) { return Math.ceil(kg / 20); }
+
+// 品種内チェック済み面積合計
+function calcConsumedByVariety(variety) {
+  return state.filter(f=>f.variety===variety && f.checked).reduce((s,f)=>s+f.areaA, 0);
+}
+
+// ===== フィルター =====
+function renderFilter() {
+  const bar = document.getElementById('filterBar');
+  const allChip = `<div class="filter-chip ${activeFilter===null?'active':''}" onclick="setFilter(null)">全て</div>`;
+  const chips = VARIETIES.map(v=>{
+    const count = state.filter(f=>f.variety===v).length;
+    return `<div class="filter-chip ${activeFilter===v?'active':''}" onclick="setFilter('${v}')">
+      <span class="dot dot-${v}"></span>${v}（${count}）</div>`;
+  }).join('');
+  bar.innerHTML = allChip + chips;
+}
+function setFilter(v) { activeFilter = v; renderAll(); }
+
+// ===== リスト描画 =====
+function renderList() {
+  const wrapper = document.getElementById('listWrapper');
+  const varieties = activeFilter ? [activeFilter] : VARIETIES;
+  let html = '';
+
+  for (const v of varieties) {
+    const fields = state.filter(f=>f.variety===v);
+    if (!fields.length) continue;
+
+    const consumed = calcConsumedByVariety(v);  // この品種の消化済み合計
+
+    html += `
+    <div class="variety-section" data-variety="${v}">
+      <div class="variety-header vh-${v}">
+        <span class="v-dot"></span>${v}
+        <span class="v-rate">散布量 ${RATE[v]}kg/10a</span>
+      </div>`;
+
+    for (const f of fields) {
+      const kg       = calcFieldKg(f.variety, f.areaA);
+      const kgStr    = kg > 0 ? kg.toFixed(1) : '—';
+      const totA     = fieldTotals[f.name] || 0;
+      // 残り = 総面積 − 品種内消化合計
+      const remainA  = totA > 0 ? Math.max(0, totA - consumed) : null;
+      const over     = totA > 0 && consumed > totA;
+      const remainStr= remainA !== null ? remainA.toFixed(1) : '—';
+
+      html += `
+      <div class="field-card ${f.checked?'checked':''}" id="card-${f.name}" onclick="toggleCheck('${f.name}',event)">
+        <div class="cb-wrap"><span class="cb-check">✓</span></div>
+        <div class="field-info">
+          <div class="field-name">${f.name}</div>
+        </div>
+
+        <!-- 総面積入力（左） -->
+        <div class="total-wrap" onclick="event.stopPropagation()">
+          <input class="total-input" type="number" min="0" step="0.1"
+            id="tot-${f.name}"
+            value="${totA > 0 ? totA : ''}"
+            placeholder="—"
+            onchange="updateFieldTotal('${f.name}','${f.variety}',this.value)"
+            inputmode="decimal">
+        </div>
+
+        <!-- 残り面積（中央・非入力） -->
+        <div class="area-sep" id="remain-${f.name}">
+          <span class="sep-remain ${over?'warn':''}">${remainStr}</span>
+          <span class="sep-label">残り a</span>
+        </div>
+
+        <!-- 消化面積入力（右） -->
+        <div class="area-wrap" onclick="event.stopPropagation()">
+          <input class="area-input" type="number" min="0" step="0.1"
+            value="${f.areaA > 0 ? f.areaA : ''}"
+            placeholder="0"
+            onchange="updateArea('${f.name}',this.value)"
+            inputmode="decimal">
+        </div>
+
+        <div class="field-kg">
+          <div class="kg-val" id="kg-${f.name}">${kgStr}</div>
+          <div class="kg-unit">kg</div>
+        </div>
+      </div>`;
+    }
+    html += '</div>';
+  }
+
+  if (!html) html = '<div class="empty-msg">表示する田んぼがありません</div>';
+  wrapper.innerHTML = html;
+}
+
+// 同一品種の全カードの「残り」表示を差し替え
+function refreshRemainByVariety(variety) {
+  const consumed = calcConsumedByVariety(variety);
+  state.filter(f=>f.variety===variety).forEach(f=>{
+    const el = document.getElementById('remain-' + f.name);
+    if (!el) return;
+    const totA    = fieldTotals[f.name] || 0;
+    const remainA = totA > 0 ? Math.max(0, totA - consumed) : null;
+    const over    = totA > 0 && consumed > totA;
+    const span    = el.querySelector('.sep-remain');
+    if (span) {
+      span.textContent = remainA !== null ? remainA.toFixed(1) : '—';
+      span.className   = 'sep-remain' + (over ? ' warn' : '');
+    }
+  });
+}
+
+// ===== フッター合計 =====
+function updateTotals() {
+  const checked = state.filter(f=>f.checked);
+  let totalKg = 0;
+  for (const f of checked) totalKg += calcFieldKg(f.variety, f.areaA);
+
+  const kgEl   = document.getElementById('totalKg');
+  const bagsEl = document.getElementById('totalBags');
+  kgEl.innerHTML     = `${totalKg.toFixed(1)}<span> kg</span>`;
+  bagsEl.textContent = totalKg > 0 ? calcBags(totalKg) : 0;
+  document.getElementById('checked-count').textContent = `${checked.length}枚チェック中`;
+
+  [kgEl, bagsEl].forEach(el => {
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  });
+}
+
+function renderAll() { renderFilter(); renderList(); updateTotals(); }
+
+// ===== インタラクション =====
+function updateFieldTotal(name, variety, val) {
+  fieldTotals[name] = parseFloat(val) || 0;
+  saveFieldTotals();
+  refreshRemainByVariety(variety);
+}
+
+function toggleCheck(name, e) {
+  if (e && e.target.tagName === 'INPUT') return;
+  const f = state.find(x=>x.name===name);
+  if (!f) return;
+  f.checked = !f.checked;
+  saveFields();
+  const card = document.getElementById('card-' + name);
+  if (card) card.className = 'field-card ' + (f.checked ? 'checked' : '');
+  refreshRemainByVariety(f.variety);
+  updateTotals();
+}
+
+function updateArea(name, val) {
+  const f = state.find(x=>x.name===name);
+  if (!f) return;
+  f.areaA = parseFloat(val) || 0;
+  saveFields();
+  const kgEl = document.getElementById('kg-' + name);
+  if (kgEl) {
+    const kg = calcFieldKg(f.variety, f.areaA);
+    kgEl.textContent = kg > 0 ? kg.toFixed(1) : '—';
+  }
+  if (f.checked) refreshRemainByVariety(f.variety);
+  updateTotals();
+}
+
+function selectAll() {
+  const targets = activeFilter ? state.filter(f=>f.variety===activeFilter) : state;
+  targets.forEach(f=>f.checked=true);
+  saveFields(); renderAll();
+}
+function deselectAll() {
+  state.forEach(f=>f.checked=false);
+  saveFields(); renderAll();
+}
+function resetAreas() {
+  if (!confirm('全ての面積をリセットしますか？')) return;
+  state.forEach(f=>f.areaA=0);
+  saveFields(); renderAll();
+}
+
+renderAll();
+</script>
+</body>
+</html>
